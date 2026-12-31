@@ -1,0 +1,2436 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>تحدي البطل السعودي - المرحلة الأولى</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    /* إعادة ضبط عامة ومنع التمرير والتكبير العشوائي على الآيفون */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      background-color: #0b1120;
+      font-family: 'Cairo', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      color: #ffffff;
+      position: fixed;
+      inset: 0;
+    }
+
+    /* حاوية اللعبة تملأ الشاشة بالكامل */
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      touch-action: none;
+      background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+    }
+
+    /* كانفاس الرسم */
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* شريط المعلومات العلوي (HUD) */
+    #hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left));
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 45;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-card {
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      border-radius: 16px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    /* القلوب وشريط الطاقة */
+    .health-wrapper {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .hearts-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 1.15rem;
+      line-height: 1;
+    }
+
+    .heart {
+      transition: transform 0.25s ease, opacity 0.25s ease, filter 0.25s ease;
+      display: inline-block;
+      filter: drop-shadow(0 2px 4px rgba(239, 68, 68, 0.45));
+    }
+
+    .heart.lost {
+      opacity: 0.25;
+      filter: grayscale(1);
+      transform: scale(0.85);
+    }
+
+    .heart.pop {
+      transform: scale(1.38);
+    }
+
+    .energy-bar-track {
+      width: 98px;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .energy-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #f59e0b, #fbbf24, #34d399);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+      box-shadow: 0 0 8px rgba(251, 191, 36, 0.6);
+    }
+
+    /* عداد النقاط */
+    .score-box {
+      font-weight: 900;
+      font-size: 1rem;
+      color: #fde68a;
+      white-space: nowrap;
+    }
+
+    .score-box span {
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+      margin-right: 4px;
+    }
+
+    /* عداد تقدم المرحلة */
+    .progress-card {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+      min-width: 130px;
+      max-width: 220px;
+      flex: 1;
+    }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #e2e8f0;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 999px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #10b981, #34d399, #fbbf24);
+      border-radius: 999px;
+      transition: width 0.1s linear;
+    }
+
+    /* زر كتم/تشغيل الصوت في الزاوية */
+    #mute-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      width: 46px;
+      height: 46px;
+      border-radius: 15px;
+      border: 1.5px solid rgba(251, 191, 36, 0.42);
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #ffffff;
+      font-size: 1.3rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    #mute-btn:hover {
+      background: rgba(30, 41, 59, 0.9);
+      border-color: rgba(251, 191, 36, 0.8);
+    }
+
+    #mute-btn:active {
+      transform: scale(0.92);
+    }
+
+    #mute-btn.muted {
+      border-color: rgba(248, 113, 113, 0.55);
+      background: rgba(127, 29, 29, 0.62);
+    }
+
+    /* أزرار التحكم باللمس للجوال والآيفون */
+    #touch-controls {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 0 max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 25;
+      direction: ltr; /* تثبيت اليسار للحركة واليمين للقفز بغض النظر عن RTL */
+    }
+
+    .dpad-group {
+      display: flex;
+      gap: 14px;
+      pointer-events: none;
+    }
+
+    .touch-btn {
+      pointer-events: auto;
+      touch-action: none;
+      border: 2px solid rgba(255, 255, 255, 0.38);
+      background: rgba(15, 23, 42, 0.44);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: rgba(255, 255, 255, 0.95);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32), inset 0 1px 2px rgba(255, 255, 255, 0.3);
+      transition: transform 0.08s ease, background 0.08s ease, border-color 0.08s ease;
+      cursor: pointer;
+    }
+
+    .touch-btn.move-btn {
+      width: 68px;
+      height: 68px;
+    }
+
+    .touch-btn.jump-btn {
+      width: 84px;
+      height: 84px;
+      background: rgba(16, 185, 129, 0.4);
+      border-color: rgba(110, 231, 183, 0.72);
+    }
+
+    .touch-btn.active {
+      transform: scale(0.9);
+      background: rgba(255, 255, 255, 0.36);
+      border-color: rgba(255, 255, 255, 0.95);
+    }
+
+    .touch-btn.jump-btn.active {
+      background: rgba(16, 185, 129, 0.78);
+      border-color: #a7f3d0;
+    }
+
+    .touch-btn svg {
+      width: 32px;
+      height: 32px;
+      pointer-events: none;
+    }
+
+    .touch-btn.jump-btn svg {
+      width: 38px;
+      height: 38px;
+    }
+
+    /* الشاشات المنبثقة (البداية الشفافة / الفوز / الخسارة) */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.74);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 40;
+      transition: opacity 0.3s ease;
+    }
+
+    /* شاشة البداية شفافة فوق عالم اللعبة الحي */
+    #start-overlay {
+      background: rgba(15, 23, 42, 0.42);
+      backdrop-filter: blur(3.5px);
+      -webkit-backdrop-filter: blur(3.5px);
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: linear-gradient(160deg, rgba(15, 23, 42, 0.84), rgba(15, 23, 42, 0.92));
+      border: 2px solid rgba(251, 191, 36, 0.45);
+      border-radius: 28px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #start-overlay .modal-card {
+      background: linear-gradient(160deg, rgba(15, 23, 42, 0.68), rgba(15, 23, 42, 0.82));
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    @keyframes popIn {
+      from {
+        opacity: 0;
+        transform: scale(0.92) translateY(18px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% {
+        box-shadow: 0 10px 28px rgba(16, 185, 129, 0.45), 0 0 0 0 rgba(52, 211, 153, 0.45);
+      }
+      50% {
+        box-shadow: 0 12px 34px rgba(16, 185, 129, 0.65), 0 0 0 10px rgba(52, 211, 153, 0);
+      }
+    }
+
+    .modal-badge {
+      display: inline-block;
+      background: rgba(16, 185, 129, 0.22);
+      color: #6ee7b7;
+      border: 1px solid rgba(110, 231, 183, 0.42);
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+
+    .modal-icon {
+      font-size: 3.1rem;
+      margin-bottom: 8px;
+      display: block;
+      filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.35));
+    }
+
+    .modal-title {
+      font-size: 1.65rem;
+      font-weight: 900;
+      line-height: 1.35;
+      margin-bottom: 10px;
+      color: #ffffff;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+    }
+
+    .modal-subtitle {
+      font-size: 0.97rem;
+      color: #e2e8f0;
+      line-height: 1.65;
+      margin-bottom: 20px;
+    }
+
+    .modal-stats {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 14px;
+      padding: 10px 16px;
+      min-width: 118px;
+    }
+
+    .stat-label {
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      display: block;
+    }
+
+    .stat-value {
+      font-size: 1.35rem;
+      font-weight: 900;
+      color: #fbbf24;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 15px 24px;
+      border: 1.5px solid rgba(167, 243, 208, 0.45);
+      border-radius: 18px;
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 1.25rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 10px 26px rgba(16, 185, 129, 0.42);
+      transition: transform 0.15s ease, filter 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    #start-btn {
+      animation: pulseGlow 2.2s infinite;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.96);
+    }
+
+    .primary-btn.retry {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      border-color: rgba(253, 230, 138, 0.5);
+      box-shadow: 0 10px 24px rgba(245, 158, 11, 0.38);
+    }
+
+    .controls-hint {
+      margin-top: 14px;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      line-height: 1.6;
+    }
+
+    /* تنبيه ذكي يظهر فقط إذا تعذر العثور على ملف الصوت تلقائيًا */
+    #audio-toast {
+      position: absolute;
+      top: max(76px, calc(env(safe-area-inset-top) + 64px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      width: min(92vw, 440px);
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1.5px solid rgba(251, 191, 36, 0.6);
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    #audio-toast.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -12px);
+    }
+
+    #audio-toast-text {
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: #fef3c7;
+      flex: 1;
+    }
+
+    .toast-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .toast-btn {
+      border: none;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+      color: #ffffff;
+      background: linear-gradient(135deg, #10b981, #059669);
+    }
+
+    .toast-close {
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 10px;
+      width: 28px;
+      height: 28px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    /* تحسينات للشاشات الصغيرة جدًا */
+    @media (max-width: 520px) {
+      .hud-card {
+        padding: 5px 9px;
+        border-radius: 12px;
+      }
+      .progress-card {
+        min-width: 102px;
+      }
+      .energy-bar-track {
+        width: 78px;
+      }
+      .hearts-row {
+        font-size: 1rem;
+      }
+      .score-box {
+        font-size: 0.9rem;
+      }
+      .touch-btn.move-btn {
+        width: 62px;
+        height: 62px;
+      }
+      .touch-btn.jump-btn {
+        width: 76px;
+        height: 76px;
+      }
+      .modal-title {
+        font-size: 1.38rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <!-- كانفاس اللعبة الرئيسي -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- شريط المعلومات العلوي -->
+    <div id="hud">
+      <div class="hud-group">
+        <!-- القلوب وشريط الطاقة -->
+        <div class="hud-card" aria-label="الصحة والطاقة">
+          <div class="health-wrapper">
+            <div class="hearts-row" id="hearts-container">
+              <span class="heart" id="heart-1">❤️</span>
+              <span class="heart" id="heart-2">❤️</span>
+              <span class="heart" id="heart-3">❤️</span>
+            </div>
+            <div class="energy-bar-track" title="طاقة القهوة">
+              <div class="energy-bar-fill" id="energy-bar-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- عداد النقاط -->
+        <div class="hud-card score-box">
+          ⭐ <span id="score-value">0</span>
+        </div>
+      </div>
+
+      <div class="hud-group" style="justify-content: flex-end;">
+        <!-- شريط تقدم المرحلة -->
+        <div class="hud-card progress-card">
+          <div class="progress-header">
+            <span>المرحلة 1</span>
+            <span id="progress-percent">0%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+        </div>
+
+        <!-- زر كتم/تشغيل الصوت في الزاوية -->
+        <button id="mute-btn" type="button" aria-label="كتم أو تشغيل الصوت" title="كتم / تشغيل الصوت">🔊</button>
+      </div>
+    </div>
+
+    <!-- أزرار التحكم باللمس للآيفون والجوال -->
+    <div id="touch-controls">
+      <div class="dpad-group">
+        <button class="touch-btn move-btn" id="btn-left" type="button" aria-label="تحرك لليسار">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+        </button>
+        <button class="touch-btn move-btn" id="btn-right" type="button" aria-label="تحرك لليمين">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18l6-6-6-6" />
+          </svg>
+        </button>
+      </div>
+
+      <button class="touch-btn jump-btn" id="btn-jump" type="button" aria-label="قفز">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 19V5" />
+          <path d="M5 12l7-7 7 7" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- شاشة البداية الشفافة فوق اللعبة -->
+    <div class="overlay" id="start-overlay">
+      <div class="modal-card">
+        <span class="modal-badge">المرحلة الأولى • Level 1</span>
+        <span class="modal-icon">🇸🇦☕</span>
+        <h1 class="modal-title">رحلة البطل وتحديات الحياة</h1>
+        <p class="modal-subtitle">
+          تجاوز ضغوط الحياة وعقباتها بإصرار، واجمع القهوة السعودية لتجديد طاقتك ورفع نقاطك حتى تصل إلى خط النهاية!
+        </p>
+        <button class="primary-btn" id="start-btn" type="button">
+          <span>▶</span>
+          <span>اضغط للبدء</span>
+        </button>
+        <p class="controls-hint">
+          الكمبيوتر: الأسهم (يمين/يسار) + مسطرة المسافة أو السهم العلوي للقفز<br />
+          الجوال: أزرار اللمس أسفل الشاشة (تدعم الحركة والقفز معًا)
+        </p>
+      </div>
+    </div>
+
+    <!-- شاشة الفوز -->
+    <div class="overlay hidden" id="win-overlay">
+      <div class="modal-card">
+        <span class="modal-badge">إنجاز رائع!</span>
+        <span class="modal-icon">🏆🎉</span>
+        <h2 class="modal-title">كفو! تجاوزت صراعات المرحلة الأولى</h2>
+        <p class="modal-subtitle">أثبتّ أن الإصرار والقهوة السعودية يصنعان المستحيل!</p>
+        <div class="modal-stats">
+          <div class="stat-pill">
+            <span class="stat-label">النقاط النهائية</span>
+            <span class="stat-value" id="win-score">0</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">أكواب القهوة</span>
+            <span class="stat-value" id="win-coffees">0</span>
+          </div>
+        </div>
+        <button class="primary-btn" id="win-restart-btn" type="button">إعادة اللعب</button>
+      </div>
+    </div>
+
+    <!-- شاشة الخسارة -->
+    <div class="overlay hidden" id="gameover-overlay">
+      <div class="modal-card">
+        <span class="modal-badge" style="background: rgba(245, 158, 11, 0.22); color: #fcd34d; border-color: rgba(252, 211, 77, 0.4);">لا تتوقف هنا</span>
+        <span class="modal-icon">💪🔥</span>
+        <h2 class="modal-title">الحياة صعبة.. بس لا تستسلم!</h2>
+        <p class="modal-subtitle">خذ نفسًا عميقًا، اشرب قهوتك، وجرب من جديد بعزيمة أقوى.</p>
+        <div class="modal-stats">
+          <div class="stat-pill">
+            <span class="stat-label">النقاط المحققة</span>
+            <span class="stat-value" id="gameover-score">0</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">التقدم في المرحلة</span>
+            <span class="stat-value" id="gameover-progress">0%</span>
+          </div>
+        </div>
+        <button class="primary-btn retry" id="gameover-restart-btn" type="button">حاول من جديد</button>
+      </div>
+    </div>
+
+    <!-- تنبيه حالة الصوت (مخفي تلقائيًا ويظهر فقط إذا لم يُعثر على ملف bgm) -->
+    <div id="audio-toast" class="hidden" role="status" aria-live="polite">
+      <div id="audio-toast-text">تعذر العثور على ملف الصوت داخل مجلد assets أو assest.</div>
+      <div class="toast-actions">
+        <button type="button" class="toast-btn" id="audio-pick-btn">🎵 اختر الملف</button>
+        <button type="button" class="toast-close" id="audio-close-btn" aria-label="إغلاق">✕</button>
+      </div>
+      <input type="file" id="bgm-file-input" accept="audio/*" hidden />
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================
+      // 1. عناصر الواجهة والمتغيرات الأساسية
+      // =========================================================
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+
+      const scoreEl = document.getElementById('score-value');
+      const progressFillEl = document.getElementById('progress-fill');
+      const progressPercentEl = document.getElementById('progress-percent');
+      const energyBarFillEl = document.getElementById('energy-bar-fill');
+      const muteBtn = document.getElementById('mute-btn');
+      const heartEls = [
+        document.getElementById('heart-1'),
+        document.getElementById('heart-2'),
+        document.getElementById('heart-3')
+      ];
+
+      const startOverlay = document.getElementById('start-overlay');
+      const winOverlay = document.getElementById('win-overlay');
+      const gameoverOverlay = document.getElementById('gameover-overlay');
+
+      const startBtn = document.getElementById('start-btn');
+      const winRestartBtn = document.getElementById('win-restart-btn');
+      const gameoverRestartBtn = document.getElementById('gameover-restart-btn');
+
+      const winScoreEl = document.getElementById('win-score');
+      const winCoffeesEl = document.getElementById('win-coffees');
+      const gameoverScoreEl = document.getElementById('gameover-score');
+      const gameoverProgressEl = document.getElementById('gameover-progress');
+
+      const btnLeft = document.getElementById('btn-left');
+      const btnRight = document.getElementById('btn-right');
+      const btnJump = document.getElementById('btn-jump');
+
+      const audioToast = document.getElementById('audio-toast');
+      const audioToastText = document.getElementById('audio-toast-text');
+      const audioPickBtn = document.getElementById('audio-pick-btn');
+      const audioCloseBtn = document.getElementById('audio-close-btn');
+      const bgmFileInput = document.getElementById('bgm-file-input');
+
+      // =========================================================
+      // 2. تحميل الأصول (الصور) من assets أو assest مع بدائل رسم احترافية
+      // =========================================================
+      const assets = {
+        hero: { img: new Image(), loaded: false },
+        obstacle: { img: new Image(), loaded: false },
+        coffee: { img: new Image(), loaded: false },
+        bg: { img: new Image(), loaded: false }
+      };
+
+      function loadImageAsset(assetObj, candidatePaths) {
+        let index = 0;
+
+        function tryNext() {
+          if (index >= candidatePaths.length) {
+            assetObj.loaded = false;
+            return;
+          }
+          const path = candidatePaths[index++];
+          assetObj.img.onload = () => {
+            assetObj.loaded = assetObj.img.naturalWidth > 0 && assetObj.img.naturalHeight > 0;
+          };
+          assetObj.img.onerror = () => {
+            assetObj.loaded = false;
+            tryNext();
+          };
+          assetObj.img.src = path;
+        }
+
+        tryNext();
+      }
+
+      loadImageAsset(assets.hero, ['assets/hero.png', 'assest/hero.png', 'assets/hero.png.png', 'assest/hero.png.png']);
+      loadImageAsset(assets.obstacle, ['assets/obstacle1.png', 'assest/obstacle1.png', 'assets/obstacle1.png.png', 'assest/obstacle1.png.png']);
+      loadImageAsset(assets.coffee, ['assets/coffee.png', 'assest/coffee.png', 'assets/coffee.png.png', 'assest/coffee.png.png']);
+      loadImageAsset(assets.bg, ['assets/bg1.png', 'assest/bg1.png', 'assets/bg1.png.png', 'assest/bg1.png.png']);
+
+      // =========================================================
+      // 3. نظام الصوت (دعم assets و assest والامتدادات البديلة + Web Audio API)
+      // =========================================================
+      const bgmCandidates = [
+        'assets/bgm.mp3',
+        'assest/bgm.mp3',
+        'assets/bgm.mp3.mp3',
+        'assest/bgm.mp3.mp3',
+        'assets/bgm.MP3',
+        'assest/bgm.MP3',
+        'assets/bgm.m4a',
+        'assest/bgm.m4a',
+        'assets/bgm.wav',
+        'assest/bgm.wav',
+        'bgm.mp3'
+      ];
+
+      let bgmCandidateIndex = 0;
+      let bgmReady = false;
+      let bgmAllFailed = false;
+      let bgmObjectUrl = null;
+
+      const bgMusic = new Audio();
+      bgMusic.loop = true;
+      bgMusic.volume = 0.6;
+      bgMusic.muted = false;
+      bgMusic.preload = 'auto';
+      bgMusic.playsInline = true;
+      bgMusic.setAttribute('playsinline', '');
+      bgMusic.setAttribute('webkit-playsinline', '');
+
+      function showAudioToast(message) {
+        audioToastText.textContent = message;
+        audioToast.classList.remove('hidden');
+      }
+
+      function hideAudioToast() {
+        audioToast.classList.add('hidden');
+      }
+
+      function loadBgmCandidate(index) {
+        if (index >= bgmCandidates.length) {
+          bgmAllFailed = true;
+          bgmReady = false;
+          console.error('فشل تحميل موسيقى الخلفية من جميع المسارات المحتملة:', bgmCandidates);
+          if (AudioEngine.hasStartedByUser) {
+            showAudioToast('لم يُعثر على ملف bgm.mp3 داخل مجلد assets أو assest. اختره يدويًا للتشغيل:');
+          }
+          return;
+        }
+
+        bgmCandidateIndex = index;
+        bgmReady = false;
+        bgmAllFailed = false;
+        bgMusic.src = bgmCandidates[index];
+        bgMusic.load();
+      }
+
+      bgMusic.addEventListener('canplay', () => {
+        bgmReady = true;
+        bgmAllFailed = false;
+        hideAudioToast();
+        // إذا كان اللاعب قد ضغط "اضغط للبدء" بالفعل، شغّل الصوت فور جاهزية المسار الصحيح
+        if (AudioEngine.hasStartedByUser && !bgMusic.muted && bgMusic.paused) {
+          bgMusic.play().catch((err) => {
+            console.error('تعذر تشغيل موسيقى الخلفية عند الجاهزية:', err);
+          });
+        }
+      });
+
+      bgMusic.addEventListener('error', () => {
+        // تجاهل الخطأ إذا كان الملف محمّلًا يدويًا من المستخدم
+        if (bgmObjectUrl && bgMusic.src === bgmObjectUrl) {
+          console.error('تعذر تشغيل ملف الصوت المختار:', bgMusic.error);
+          showAudioToast('تعذر تشغيل الملف المختار. تأكد أنه بصيغة MP3 أو M4A.');
+          return;
+        }
+        console.warn('تعذر تحميل المسار:', bgmCandidates[bgmCandidateIndex], '— جاري تجربة المسار التالي...');
+        loadBgmCandidate(bgmCandidateIndex + 1);
+      });
+
+      // اختيار ملف الصوت يدويًا في حال تغير اسمه أو تشغيل الصفحة من مجلد محلي مقيد
+      audioPickBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        bgmFileInput.click();
+      });
+
+      audioCloseBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        hideAudioToast();
+      });
+
+      bgmFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (bgmObjectUrl) {
+          URL.revokeObjectURL(bgmObjectUrl);
+        }
+        bgmObjectUrl = URL.createObjectURL(file);
+        bgmAllFailed = false;
+        bgMusic.src = bgmObjectUrl;
+        bgMusic.loop = true;
+        bgMusic.volume = 0.6;
+        bgMusic.muted = false;
+        muteBtn.textContent = '🔊';
+        muteBtn.classList.remove('muted');
+        bgMusic.load();
+        bgMusic.play().then(() => {
+          hideAudioToast();
+        }).catch((err) => {
+          console.error('تعذر تشغيل ملف الصوت المختار:', err);
+        });
+      });
+
+      const AudioEngine = {
+        ctx: null,
+        hasStartedByUser: false,
+
+        ensureAudioContext() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch((err) => {
+              console.error('تعذر استئناف AudioContext:', err);
+            });
+          }
+        },
+
+        // تشغيل موسيقى الخلفية مباشرة من حدث النقر مع طباعة أي خطأ في الـ Console
+        playBgMusic() {
+          this.hasStartedByUser = true;
+          this.ensureAudioContext();
+
+          if (bgmAllFailed) {
+            showAudioToast('لم يُعثر على ملف bgm.mp3 داخل مجلد assets أو assest. اختره يدويًا للتشغيل:');
+            return;
+          }
+
+          bgMusic.loop = true;
+          bgMusic.volume = 0.6;
+
+          if (!bgMusic.paused) return;
+
+          const playPromise = bgMusic.play();
+          if (playPromise !== undefined) {
+            playPromise.catch((err) => {
+              console.error('تعذر تشغيل موسيقى الخلفية (' + bgMusic.src + '):', err);
+              if (err && err.name === 'NotSupportedError') {
+                loadBgmCandidate(bgmCandidateIndex + 1);
+              }
+            });
+          }
+        },
+
+        // تبديل حالة كتم/تشغيل الصوت عبر bgMusic.muted مباشرة
+        toggleMute() {
+          this.ensureAudioContext();
+          bgMusic.muted = !bgMusic.muted;
+          muteBtn.textContent = bgMusic.muted ? '🔇' : '🔊';
+          muteBtn.classList.toggle('muted', bgMusic.muted);
+
+          // إذا ألغى المستخدم الكتم وكانت الموسيقى متوقفة بعد بدء اللعب، نشغلها فورًا
+          if (!bgMusic.muted && this.hasStartedByUser && bgMusic.paused && !bgmAllFailed) {
+            bgMusic.play().catch((err) => {
+              console.error('تعذر تشغيل موسيقى الخلفية بعد إلغاء الكتم:', err);
+            });
+          }
+        },
+
+        playTone(freqStart, freqEnd, duration, type = 'sine', volume = 0.18, delay = 0) {
+          if (bgMusic.muted || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime + delay;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freqStart, now);
+            if (freqEnd !== freqStart) {
+              osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+            }
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(volume, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+          } catch (e) {
+            console.error('خطأ في تشغيل المؤثر الصوتي:', e);
+          }
+        },
+
+        playJump() {
+          this.playTone(260, 580, 0.16, 'triangle', 0.2);
+          this.playTone(390, 740, 0.12, 'sine', 0.1, 0.03);
+        },
+
+        playCoffee() {
+          this.playTone(523.25, 659.25, 0.1, 'sine', 0.2, 0);
+          this.playTone(659.25, 783.99, 0.12, 'sine', 0.2, 0.07);
+          this.playTone(783.99, 1046.5, 0.18, 'triangle', 0.22, 0.14);
+        },
+
+        playPassObstacle() {
+          this.playTone(440, 587.33, 0.09, 'sine', 0.11, 0);
+        },
+
+        playHit() {
+          this.playTone(190, 65, 0.22, 'sawtooth', 0.24, 0);
+          this.playTone(140, 55, 0.26, 'square', 0.15, 0.04);
+        },
+
+        playWin() {
+          const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+          notes.forEach((n, idx) => {
+            this.playTone(n, n * 1.02, 0.22, 'triangle', 0.2, idx * 0.09);
+          });
+        },
+
+        playGameOver() {
+          const notes = [392, 349.23, 311.13, 261.63];
+          notes.forEach((n, idx) => {
+            this.playTone(n, n * 0.94, 0.24, 'sawtooth', 0.14, idx * 0.12);
+          });
+        }
+      };
+
+      // بدء البحث عن المسار الصحيح لملف الموسيقى فور فتح الصفحة
+      loadBgmCandidate(0);
+
+      // التأكد من الحالة الابتدائية لزر الصوت (غير مكتوم افتراضيًا)
+      bgMusic.muted = false;
+      muteBtn.textContent = '🔊';
+      muteBtn.classList.remove('muted');
+
+      muteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        AudioEngine.toggleMute();
+      });
+
+      // محاولة مساندة لتشغيل الموسيقى أثناء اللعب إن كانت متوقفة وغير مكتومة
+      function ensureBgmPlayingOnInteraction() {
+        if (gameState === 'playing' && !bgMusic.muted && bgMusic.paused && !bgmAllFailed) {
+          AudioEngine.playBgMusic();
+        }
+      }
+      window.addEventListener('pointerdown', ensureBgmPlayingOnInteraction, { passive: true });
+      window.addEventListener('keydown', ensureBgmPlayingOnInteraction);
+
+      // =========================================================
+      // 4. إعدادات العالم والمنظور المتجاوب
+      // =========================================================
+      const WORLD_HEIGHT = 560;       // الارتفاع الافتراضي الثابت لعالم اللعبة
+      const GROUND_Y = 470;           // مستوى الأرض الرئيسي
+      const LEVEL_WIDTH = 5000;       // طول المرحلة الأولى
+      const FINISH_X = 4720;          // موقع خط النهاية
+      const GRAVITY = 1950;           // الجاذبية
+      const HERO_SPEED = 325;         // سرعة الجري
+      const JUMP_VELOCITY = -735;     // قوة القفز
+
+      let viewWidth = 960;
+      let viewHeight = WORLD_HEIGHT;
+      let renderScale = 1;
+
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+
+        const aspect = rect.width / Math.max(1, rect.height);
+        if (aspect < 0.85) {
+          viewWidth = 580;
+          viewHeight = viewWidth / aspect;
+          renderScale = rect.width / viewWidth;
+        } else {
+          viewHeight = WORLD_HEIGHT;
+          viewWidth = viewHeight * aspect;
+          renderScale = rect.height / viewHeight;
+        }
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
+
+      // =========================================================
+      // 5. حالة الإدخال (لوحة المفاتيح + اللمس المتعدد على الآيفون)
+      // =========================================================
+      const input = {
+        left: false,
+        right: false,
+        jumpHeld: false,
+        jumpBuffer: 0
+      };
+
+      const keysDown = new Set();
+
+      function syncKeyboardInput() {
+        const kbLeft = keysDown.has('ArrowLeft') || keysDown.has('KeyA');
+        const kbRight = keysDown.has('ArrowRight') || keysDown.has('KeyD');
+        const kbJump = keysDown.has('Space') || keysDown.has('ArrowUp') || keysDown.has('KeyW');
+
+        input.left = kbLeft || touchState.left.size > 0;
+        input.right = kbRight || touchState.right.size > 0;
+        input.jumpHeld = kbJump || touchState.jump.size > 0;
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'Space'].includes(e.code)) {
+          e.preventDefault();
+        }
+        const wasJump = keysDown.has('Space') || keysDown.has('ArrowUp') || keysDown.has('KeyW');
+        keysDown.add(e.code);
+        const isJump = keysDown.has('Space') || keysDown.has('ArrowUp') || keysDown.has('KeyW');
+        if (isJump && !wasJump) {
+          input.jumpBuffer = 0.14;
+        }
+        syncKeyboardInput();
+      });
+
+      window.addEventListener('keyup', (e) => {
+        keysDown.delete(e.code);
+        syncKeyboardInput();
+      });
+
+      window.addEventListener('blur', () => {
+        keysDown.clear();
+        touchState.left.clear();
+        touchState.right.clear();
+        touchState.jump.clear();
+        updateTouchButtonVisuals();
+        syncKeyboardInput();
+      });
+
+      const touchState = {
+        left: new Set(),
+        right: new Set(),
+        jump: new Set()
+      };
+
+      function updateTouchButtonVisuals() {
+        btnLeft.classList.toggle('active', touchState.left.size > 0);
+        btnRight.classList.toggle('active', touchState.right.size > 0);
+        btnJump.classList.toggle('active', touchState.jump.size > 0);
+      }
+
+      function bindMultiTouchButton(buttonEl, actionName) {
+        const handleStart = (e) => {
+          e.preventDefault();
+          ensureBgmPlayingOnInteraction();
+          if (e.changedTouches) {
+            for (let i = 0; i < e.changedTouches.length; i++) {
+              const id = 't_' + e.changedTouches[i].identifier;
+              if (actionName === 'jump' && touchState.jump.size === 0) {
+                input.jumpBuffer = 0.14;
+              }
+              touchState[actionName].add(id);
+            }
+          } else {
+            const id = 'm_' + (e.pointerId !== undefined ? e.pointerId : 'mouse');
+            if (actionName === 'jump' && touchState.jump.size === 0) {
+              input.jumpBuffer = 0.14;
+            }
+            touchState[actionName].add(id);
+          }
+          updateTouchButtonVisuals();
+          syncKeyboardInput();
+        };
+
+        const handleEnd = (e) => {
+          e.preventDefault();
+          if (e.changedTouches) {
+            for (let i = 0; i < e.changedTouches.length; i++) {
+              touchState[actionName].delete('t_' + e.changedTouches[i].identifier);
+            }
+          } else {
+            const id = 'm_' + (e.pointerId !== undefined ? e.pointerId : 'mouse');
+            touchState[actionName].delete(id);
+          }
+          updateTouchButtonVisuals();
+          syncKeyboardInput();
+        };
+
+        buttonEl.addEventListener('touchstart', handleStart, { passive: false });
+        buttonEl.addEventListener('touchend', handleEnd, { passive: false });
+        buttonEl.addEventListener('touchcancel', handleEnd, { passive: false });
+
+        buttonEl.addEventListener('mousedown', handleStart);
+        buttonEl.addEventListener('mouseup', handleEnd);
+        buttonEl.addEventListener('mouseleave', handleEnd);
+      }
+
+      bindMultiTouchButton(btnLeft, 'left');
+      bindMultiTouchButton(btnRight, 'right');
+      bindMultiTouchButton(btnJump, 'jump');
+
+      document.addEventListener('gesturestart', (e) => e.preventDefault());
+      document.addEventListener('gesturechange', (e) => e.preventDefault());
+      document.addEventListener('gestureend', (e) => e.preventDefault());
+
+      // =========================================================
+      // 6. بيانات المرحلة الأولى والعناصر التجميلية
+      // =========================================================
+      let gameState = 'start'; // 'start' | 'playing' | 'won' | 'gameover'
+      let score = 0;
+      let coffeesCollected = 0;
+      let cameraX = 0;
+      let shakeTimer = 0;
+      let gameTime = 0;
+
+      let hero = null;
+      let platforms = [];
+      let obstacles = [];
+      let coffees = [];
+      let particles = [];
+      let floatingTexts = [];
+      let confetti = [];
+      let ambientMotes = [];
+      let clouds = [];
+
+      function initAtmosphere() {
+        ambientMotes = [];
+        for (let i = 0; i < 42; i++) {
+          ambientMotes.push({
+            x: Math.random() * 1400,
+            y: Math.random() * WORLD_HEIGHT,
+            r: 1.2 + Math.random() * 2.4,
+            speedX: -12 - Math.random() * 18,
+            speedY: (Math.random() - 0.5) * 10,
+            alpha: 0.2 + Math.random() * 0.45
+          });
+        }
+
+        clouds = [];
+        for (let i = 0; i < 9; i++) {
+          clouds.push({
+            x: i * 240 + Math.random() * 80,
+            y: 55 + Math.random() * 120,
+            scale: 0.7 + Math.random() * 0.65,
+            speed: 8 + Math.random() * 10
+          });
+        }
+      }
+
+      function createLevelData() {
+        const groundSegments = [
+          { x: -100, y: GROUND_Y, w: 1220, h: 260, type: 'ground' },
+          { x: 1240, y: GROUND_Y, w: 1060, h: 260, type: 'ground' },
+          { x: 2430, y: GROUND_Y, w: 1120, h: 260, type: 'ground' },
+          { x: 3680, y: GROUND_Y, w: 1480, h: 260, type: 'ground' }
+        ];
+
+        const elevatedPlatforms = [
+          { x: 360,  y: 375, w: 170, h: 28, type: 'platform' },
+          { x: 640,  y: 315, w: 185, h: 28, type: 'platform' },
+          { x: 960,  y: 365, w: 170, h: 28, type: 'platform' },
+
+          { x: 1360, y: 365, w: 175, h: 28, type: 'platform' },
+          { x: 1620, y: 295, w: 200, h: 28, type: 'platform' },
+          { x: 1920, y: 360, w: 175, h: 28, type: 'platform' },
+          { x: 2170, y: 280, w: 165, h: 28, type: 'platform' },
+
+          { x: 2540, y: 370, w: 185, h: 28, type: 'platform' },
+          { x: 2830, y: 300, w: 200, h: 28, type: 'platform' },
+          { x: 3140, y: 245, w: 185, h: 28, type: 'platform' },
+          { x: 3420, y: 345, w: 165, h: 28, type: 'platform' },
+
+          { x: 3820, y: 365, w: 180, h: 28, type: 'platform' },
+          { x: 4090, y: 295, w: 210, h: 28, type: 'platform' },
+          { x: 4380, y: 360, w: 170, h: 28, type: 'platform' }
+        ];
+
+        platforms = [...groundSegments, ...elevatedPlatforms];
+
+        const rawObstacles = [
+          { x: 560,  y: GROUND_Y - 56, w: 54, h: 56, moving: false, label: 'ضغط عمل' },
+          { x: 860,  y: GROUND_Y - 56, w: 54, h: 56, moving: true,  minX: 780,  maxX: 1030, speed: 105, dir: 1,  label: 'زحمة' },
+          { x: 1460, y: GROUND_Y - 56, w: 54, h: 56, moving: false, label: 'فواتير' },
+          { x: 1760, y: GROUND_Y - 56, w: 54, h: 56, moving: true,  minX: 1640, maxX: 1960, speed: 125, dir: -1, label: 'تأخير' },
+          { x: 2070, y: GROUND_Y - 56, w: 54, h: 56, moving: false, label: 'إرهاق' },
+          { x: 2650, y: GROUND_Y - 56, w: 54, h: 56, moving: true,  minX: 2520, maxX: 2820, speed: 135, dir: 1,  label: 'قلق' },
+          { x: 2880, y: 300 - 50,      w: 48, h: 50, moving: true,  minX: 2840, maxX: 2980, speed: 85,  dir: 1,  label: 'ضغط' },
+          { x: 3080, y: GROUND_Y - 56, w: 54, h: 56, moving: false, label: 'روتين' },
+          { x: 3320, y: GROUND_Y - 56, w: 54, h: 56, moving: true,  minX: 3200, maxX: 3480, speed: 145, dir: -1, label: 'تحدي' },
+          { x: 3920, y: GROUND_Y - 56, w: 54, h: 56, moving: false, label: 'سهر' },
+          { x: 4200, y: GROUND_Y - 56, w: 54, h: 56, moving: true,  minX: 4060, maxX: 4400, speed: 160, dir: 1,  label: 'ضغوط' },
+          { x: 4160, y: 295 - 50,      w: 48, h: 50, moving: true,  minX: 4100, maxX: 4250, speed: 95,  dir: -1, label: 'عائق' }
+        ];
+
+        obstacles = rawObstacles.map((o) => ({
+          ...o,
+          passed: false,
+          bobPhase: Math.random() * Math.PI * 2
+        }));
+
+        const rawCoffees = [
+          { x: 425,  y: 325 },
+          { x: 710,  y: 265 },
+          { x: 1025, y: 315 },
+          { x: 1425, y: 315 },
+          { x: 1700, y: 245 },
+          { x: 1990, y: 310 },
+          { x: 2235, y: 230 },
+          { x: 2610, y: 320 },
+          { x: 2910, y: 250 },
+          { x: 3210, y: 195 },
+          { x: 3485, y: 295 },
+          { x: 3890, y: 315 },
+          { x: 4175, y: 245 },
+          { x: 4445, y: 310 },
+          { x: 4580, y: GROUND_Y - 55 }
+        ];
+
+        coffees = rawCoffees.map((c, idx) => ({
+          x: c.x,
+          y: c.y,
+          w: 40,
+          h: 44,
+          collected: false,
+          phase: idx * 0.65
+        }));
+      }
+
+      function resetGame() {
+        createLevelData();
+        hero = {
+          x: 90,
+          y: GROUND_Y - 78,
+          w: 52,
+          h: 78,
+          vx: 0,
+          vy: 0,
+          facing: 1,
+          onGround: true,
+          coyoteTimer: 0,
+          hearts: 3,
+          maxHearts: 3,
+          energy: 100,
+          invulnTimer: 0,
+          boostTimer: 0,
+          runAnim: 0,
+          dustTimer: 0,
+          squashX: 1,
+          squashY: 1,
+          blinkTimer: 2.5
+        };
+
+        score = 0;
+        coffeesCollected = 0;
+        cameraX = 0;
+        shakeTimer = 0;
+        particles = [];
+        floatingTexts = [];
+        confetti = [];
+
+        updateHUD();
+      }
+
+      // =========================================================
+      // 7. تحديث واجهة المستخدم (HUD) والشاشات
+      // =========================================================
+      function updateHUD() {
+        scoreEl.textContent = score.toLocaleString('en-US');
+
+        heartEls.forEach((el, idx) => {
+          const isAlive = idx < hero.hearts;
+          el.classList.toggle('lost', !isAlive);
+        });
+
+        const clampedEnergy = Math.max(0, Math.min(100, hero.energy));
+        energyBarFillEl.style.width = clampedEnergy + '%';
+
+        const progress = Math.max(0, Math.min(100, Math.round(((hero.x - 90) / (FINISH_X - 90)) * 100)));
+        progressFillEl.style.width = progress + '%';
+        progressPercentEl.textContent = progress + '%';
+      }
+
+      function popHeartAnimation(index) {
+        const el = heartEls[index];
+        if (!el) return;
+        el.classList.add('pop');
+        setTimeout(() => el.classList.remove('pop'), 280);
+      }
+
+      function startGame() {
+        // استدعاء تشغيل موسيقى الخلفية مباشرة عند بدء اللعب
+        AudioEngine.playBgMusic();
+
+        resetGame();
+        gameState = 'playing';
+        startOverlay.classList.add('hidden');
+        winOverlay.classList.add('hidden');
+        gameoverOverlay.classList.add('hidden');
+      }
+
+      function triggerWin() {
+        if (gameState !== 'playing') return;
+        gameState = 'won';
+        score += 200;
+        updateHUD();
+        AudioEngine.playWin();
+        spawnConfetti();
+
+        winScoreEl.textContent = score.toLocaleString('en-US');
+        winCoffeesEl.textContent = coffeesCollected;
+        setTimeout(() => {
+          winOverlay.classList.remove('hidden');
+        }, 450);
+      }
+
+      function triggerGameOver() {
+        if (gameState !== 'playing') return;
+        gameState = 'gameover';
+        updateHUD();
+        AudioEngine.playGameOver();
+
+        const progress = Math.max(0, Math.min(100, Math.round(((hero.x - 90) / (FINISH_X - 90)) * 100)));
+        gameoverScoreEl.textContent = score.toLocaleString('en-US');
+        gameoverProgressEl.textContent = progress + '%';
+        setTimeout(() => {
+          gameoverOverlay.classList.remove('hidden');
+        }, 300);
+      }
+
+      // دالة الضغط على زر "اضغط للبدء"
+      startBtn.addEventListener('click', startGame);
+
+      winRestartBtn.addEventListener('click', startGame);
+      gameoverRestartBtn.addEventListener('click', startGame);
+
+      // =========================================================
+      // 8. المؤثرات البصرية (جزيئات، نصوص عائمة، احتفال)
+      // =========================================================
+      function spawnParticles(x, y, color, count = 12, speed = 180) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const mag = (0.35 + Math.random() * 0.65) * speed;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * mag,
+            vy: Math.sin(angle) * mag - 60,
+            size: 2.8 + Math.random() * 4.2,
+            color,
+            life: 0.42 + Math.random() * 0.35,
+            maxLife: 0.77
+          });
+        }
+      }
+
+      function spawnFloatingText(x, y, text, color = '#fde047') {
+        floatingTexts.push({
+          x,
+          y,
+          text,
+          color,
+          life: 1.05,
+          vy: -58
+        });
+      }
+
+      function spawnConfetti() {
+        const colors = ['#10b981', '#fbbf24', '#38bdf8', '#f43f5e', '#ffffff', '#a78bfa'];
+        for (let i = 0; i < 95; i++) {
+          confetti.push({
+            x: cameraX + Math.random() * viewWidth,
+            y: -20 - Math.random() * 220,
+            vx: (Math.random() - 0.5) * 150,
+            vy: 120 + Math.random() * 220,
+            size: 6 + Math.random() * 7,
+            color: colors[i % colors.length],
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 10
+          });
+        }
+      }
+
+      // =========================================================
+      // 9. منطق الفيزياء وتحديث اللعبة
+      // =========================================================
+      function rectsOverlap(a, b, pad = 0) {
+        return (
+          a.x + pad < b.x + b.w - pad &&
+          a.x + a.w - pad > b.x + pad &&
+          a.y + pad < b.y + b.h - pad &&
+          a.y + a.h - pad > b.y + pad
+        );
+      }
+
+      function damageHero(sourceX) {
+        if (hero.invulnTimer > 0 || gameState !== 'playing') return;
+
+        hero.hearts = Math.max(0, hero.hearts - 1);
+        hero.energy = Math.max(15, hero.energy - 35);
+        hero.invulnTimer = 1.45;
+        shakeTimer = 0.28;
+
+        hero.vy = -420;
+        hero.vx = hero.x + hero.w / 2 < sourceX ? -240 : 240;
+
+        AudioEngine.playHit();
+        spawnParticles(hero.x + hero.w / 2, hero.y + hero.h / 2, '#f87171', 16, 220);
+        spawnFloatingText(hero.x + hero.w / 2, hero.y - 10, 'أوتش! 💔', '#fca5a5');
+        updateHUD();
+
+        if (hero.hearts <= 0) {
+          triggerGameOver();
+        }
+      }
+
+      function update(dt) {
+        gameTime += dt;
+
+        // تحديث السحب وذرات الغبار الذهبي حتى في شاشة البداية لإضفاء حيوية
+        for (let i = 0; i < ambientMotes.length; i++) {
+          const m = ambientMotes[i];
+          m.x += m.speedX * dt;
+          m.y += m.speedY * dt;
+          if (m.x < -20) m.x = viewWidth + 40;
+          if (m.y < 0) m.y = WORLD_HEIGHT;
+          if (m.y > WORLD_HEIGHT) m.y = 0;
+        }
+
+        for (let i = 0; i < clouds.length; i++) {
+          const cl = clouds[i];
+          cl.x -= cl.speed * dt;
+          if (cl.x < -220) cl.x = viewWidth + 240;
+        }
+
+        // تحديث رمش العين للشخصية
+        if (hero) {
+          hero.blinkTimer -= dt;
+          if (hero.blinkTimer <= -0.14) {
+            hero.blinkTimer = 2.4 + Math.random() * 2.8;
+          }
+        }
+
+        // تحديث قصاصات الاحتفال
+        for (let i = confetti.length - 1; i >= 0; i--) {
+          const c = confetti[i];
+          c.x += c.vx * dt;
+          c.y += c.vy * dt;
+          c.rot += c.vRot * dt;
+          if (c.y > WORLD_HEIGHT + 60) {
+            confetti.splice(i, 1);
+          }
+        }
+
+        // تحديث الجزيئات والنصوص العائمة
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 450 * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y += ft.vy * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+
+        if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+
+        if (gameState !== 'playing') return;
+
+        if (Math.abs(hero.vx) > 20 && hero.energy > 12) {
+          hero.energy = Math.max(12, hero.energy - dt * 1.6);
+        }
+
+        if (hero.invulnTimer > 0) hero.invulnTimer = Math.max(0, hero.invulnTimer - dt);
+        if (hero.boostTimer > 0) hero.boostTimer = Math.max(0, hero.boostTimer - dt);
+        if (input.jumpBuffer > 0) input.jumpBuffer = Math.max(0, input.jumpBuffer - dt);
+
+        // 1. حركة البطل الأفقية
+        const speedBoost = hero.boostTimer > 0 ? 1.13 : 1.0;
+        const targetSpeed = HERO_SPEED * speedBoost;
+        const accel = hero.onGround ? 2450 : 1550;
+
+        if (input.left && !input.right) {
+          hero.vx = Math.max(-targetSpeed, hero.vx - accel * dt);
+          hero.facing = -1;
+        } else if (input.right && !input.left) {
+          hero.vx = Math.min(targetSpeed, hero.vx + accel * dt);
+          hero.facing = 1;
+        } else {
+          const friction = hero.onGround ? 2250 : 500;
+          if (hero.vx > 0) hero.vx = Math.max(0, hero.vx - friction * dt);
+          else if (hero.vx < 0) hero.vx = Math.min(0, hero.vx + friction * dt);
+        }
+
+        // 2. القفز (Coyote Time + Jump Buffer)
+        if (hero.onGround) {
+          hero.coyoteTimer = 0.12;
+        } else {
+          hero.coyoteTimer = Math.max(0, hero.coyoteTimer - dt);
+        }
+
+        if (input.jumpBuffer > 0 && hero.coyoteTimer > 0) {
+          hero.vy = JUMP_VELOCITY;
+          hero.onGround = false;
+          hero.coyoteTimer = 0;
+          input.jumpBuffer = 0;
+          hero.squashX = 0.82;
+          hero.squashY = 1.22;
+          AudioEngine.playJump();
+          spawnParticles(hero.x + hero.w / 2, hero.y + hero.h, '#fde68a', 9, 130);
+        }
+
+        if (!input.jumpHeld && hero.vy < -280) {
+          hero.vy += GRAVITY * 1.15 * dt;
+        }
+
+        // 3. الجاذبية والتصادم بالمنصات
+        hero.vy = Math.min(1050, hero.vy + GRAVITY * dt);
+
+        hero.x += hero.vx * dt;
+        if (hero.x < 10) {
+          hero.x = 10;
+          hero.vx = 0;
+        }
+        if (hero.x + hero.w > LEVEL_WIDTH - 20) {
+          hero.x = LEVEL_WIDTH - 20 - hero.w;
+          hero.vx = 0;
+        }
+
+        const prevBottom = hero.y + hero.h;
+        const wasOnGround = hero.onGround;
+        hero.y += hero.vy * dt;
+        hero.onGround = false;
+
+        for (let i = 0; i < platforms.length; i++) {
+          const p = platforms[i];
+          const horizOverlap = hero.x + hero.w - 8 > p.x && hero.x + 8 < p.x + p.w;
+
+          if (horizOverlap && hero.vy >= 0) {
+            if (prevBottom <= p.y + 16 && hero.y + hero.h >= p.y) {
+              hero.y = p.y - hero.h;
+              hero.vy = 0;
+              hero.onGround = true;
+              if (!wasOnGround) {
+                hero.squashX = 1.18;
+                hero.squashY = 0.84;
+                spawnParticles(hero.x + hero.w / 2, hero.y + hero.h, '#f5d0a9', 7, 90);
+              }
+            }
+          }
+        }
+
+        hero.squashX += (1 - hero.squashX) * Math.min(1, dt * 14);
+        hero.squashY += (1 - hero.squashY) * Math.min(1, dt * 14);
+
+        if (hero.onGround && Math.abs(hero.vx) > 35) {
+          hero.runAnim += dt * 12;
+          hero.dustTimer -= dt;
+          if (hero.dustTimer <= 0) {
+            hero.dustTimer = 0.16;
+            spawnParticles(hero.x + hero.w / 2 - hero.facing * 12, hero.y + hero.h - 2, 'rgba(253, 230, 138, 0.7)', 2, 45);
+          }
+        } else {
+          hero.runAnim = 0;
+        }
+
+        // 4. السقوط في الفجوة
+        if (hero.y > WORLD_HEIGHT + 90) {
+          hero.hearts = Math.max(0, hero.hearts - 1);
+          AudioEngine.playHit();
+          shakeTimer = 0.3;
+          updateHUD();
+
+          if (hero.hearts <= 0) {
+            triggerGameOver();
+            return;
+          } else {
+            hero.x = Math.max(90, hero.x - 190);
+            hero.y = GROUND_Y - hero.h - 60;
+            hero.vx = 0;
+            hero.vy = 0;
+            hero.invulnTimer = 1.5;
+            spawnFloatingText(hero.x + hero.w / 2, hero.y - 10, 'انتبه للفجوة!', '#fca5a5');
+          }
+        }
+
+        // 5. تحديث العقبات وفحص التصادم والتجاوز
+        for (let i = 0; i < obstacles.length; i++) {
+          const ob = obstacles[i];
+          if (ob.moving) {
+            ob.x += ob.speed * ob.dir * dt;
+            if (ob.x <= ob.minX) {
+              ob.x = ob.minX;
+              ob.dir = 1;
+            } else if (ob.x >= ob.maxX) {
+              ob.x = ob.maxX;
+              ob.dir = -1;
+            }
+          }
+
+          if (!ob.passed && hero.x > ob.x + ob.w + 8) {
+            ob.passed = true;
+            score += 20;
+            AudioEngine.playPassObstacle();
+            spawnFloatingText(ob.x + ob.w / 2, ob.y - 16, '+20 تجاوز!', '#6ee7b7');
+            updateHUD();
+          }
+
+          if (rectsOverlap(hero, ob, 8)) {
+            damageHero(ob.x + ob.w / 2);
+          }
+        }
+
+        // 6. جمع أكواب القهوة السعودية
+        for (let i = 0; i < coffees.length; i++) {
+          const c = coffees[i];
+          if (c.collected) continue;
+
+          const bobY = Math.sin(gameTime * 3.8 + c.phase) * 6;
+          const coffeeRect = { x: c.x, y: c.y + bobY, w: c.w, h: c.h };
+
+          if (rectsOverlap(hero, coffeeRect, 4)) {
+            c.collected = true;
+            coffeesCollected += 1;
+            score += 50;
+            hero.energy = 100;
+            hero.boostTimer = 3.8;
+
+            if (hero.hearts < hero.maxHearts) {
+              hero.hearts += 1;
+              popHeartAnimation(hero.hearts - 1);
+            }
+
+            AudioEngine.playCoffee();
+            spawnParticles(c.x + c.w / 2, c.y + c.h / 2, '#fbbf24', 20, 220);
+            spawnFloatingText(c.x + c.w / 2, c.y - 12, '+50 قهوة سعودية ☕', '#fde047');
+            updateHUD();
+          }
+        }
+
+        // 7. فحص الوصول إلى خط النهاية
+        if (hero.x + hero.w >= FINISH_X) {
+          triggerWin();
+        }
+
+        // 8. تحريك الكاميرا بسلاسة مع البطل ونظرة أمامية خفيفة
+        const lookAhead = hero.facing * 45;
+        const desiredCamX = hero.x + lookAhead - viewWidth * 0.34;
+        const maxCamX = Math.max(0, LEVEL_WIDTH - viewWidth);
+        const clampedCamX = Math.max(0, Math.min(maxCamX, desiredCamX));
+        cameraX += (clampedCamX - cameraX) * Math.min(1, dt * 7.2);
+
+        updateHUD();
+      }
+
+      // =========================================================
+      // 10. دوال الرسم المحسّنة (بصريات غنية وشخصية متقنة)
+      // =========================================================
+      function drawImageContained(img, x, y, boxW, boxH, alignBottom = true) {
+        const imgRatio = img.naturalWidth / img.naturalHeight;
+        const boxRatio = boxW / boxH;
+        let drawW = boxW;
+        let drawH = boxH;
+
+        if (imgRatio > boxRatio) {
+          drawW = boxW;
+          drawH = boxW / imgRatio;
+        } else {
+          drawH = boxH;
+          drawW = boxH * imgRatio;
+        }
+
+        const drawX = x + (boxW - drawW) / 2;
+        const drawY = alignBottom ? y + (boxH - drawH) : y + (boxH - drawH) / 2;
+        ctx.drawImage(img, drawX, drawY, drawW, drawH);
+      }
+
+      function drawBackground() {
+        if (assets.bg.loaded) {
+          const img = assets.bg.img;
+          const bgHeight = viewHeight;
+          const bgWidth = Math.max(1, (img.naturalWidth / img.naturalHeight) * bgHeight);
+          const parallaxOffset = -((cameraX * 0.35) % bgWidth);
+
+          for (let x = parallaxOffset - bgWidth; x < viewWidth + bgWidth; x += bgWidth) {
+            ctx.drawImage(img, x, 0, bgWidth + 1, bgHeight);
+          }
+
+          // تظليل جوي دافئ لإبراز الشخصيات والعناصر
+          const overlayGrad = ctx.createLinearGradient(0, 0, 0, viewHeight);
+          overlayGrad.addColorStop(0, 'rgba(15, 23, 42, 0.16)');
+          overlayGrad.addColorStop(0.65, 'rgba(251, 146, 60, 0.06)');
+          overlayGrad.addColorStop(1, 'rgba(15, 23, 42, 0.32)');
+          ctx.fillStyle = overlayGrad;
+          ctx.fillRect(0, 0, viewWidth, viewHeight);
+        } else {
+          // خلفية غروب الرياض الساحرة بطبقات متعددة العمق
+          const skyGrad = ctx.createLinearGradient(0, 0, 0, viewHeight);
+          skyGrad.addColorStop(0, '#0b132b');
+          skyGrad.addColorStop(0.35, '#1c2541');
+          skyGrad.addColorStop(0.68, '#b45309');
+          skyGrad.addColorStop(0.88, '#ea8c55');
+          skyGrad.addColorStop(1, '#f3c677');
+          ctx.fillStyle = skyGrad;
+          ctx.fillRect(0, 0, viewWidth, viewHeight);
+
+          // نجوم خفيفة أعلى السماء
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+          for (let i = 0; i < 24; i++) {
+            const sx = ((i * 173) - cameraX * 0.04) % (viewWidth + 80);
+            const drawSx = sx < 0 ? sx + viewWidth + 80 : sx;
+            const sy = 25 + (i * 37) % 140;
+            const twinkle = 0.4 + 0.6 * Math.abs(Math.sin(gameTime * 2 + i));
+            ctx.globalAlpha = twinkle * 0.7;
+            ctx.beginPath();
+            ctx.arc(drawSx, sy, (i % 3 === 0) ? 1.8 : 1.1, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+
+          // شمس الغروب مع هالة دافئة
+          const sunX = viewWidth * 0.78 - (cameraX * 0.025) % 140;
+          const sunY = viewHeight * 0.32;
+          const sunHalo = ctx.createRadialGradient(sunX, sunY, 16, sunX, sunY, 145);
+          sunHalo.addColorStop(0, 'rgba(254, 249, 195, 0.96)');
+          sunHalo.addColorStop(0.32, 'rgba(253, 186, 116, 0.52)');
+          sunHalo.addColorStop(0.7, 'rgba(249, 115, 22, 0.16)');
+          sunHalo.addColorStop(1, 'rgba(249, 115, 22, 0)');
+          ctx.fillStyle = sunHalo;
+          ctx.beginPath();
+          ctx.arc(sunX, sunY, 145, 0, Math.PI * 2);
+          ctx.fill();
+
+          // سحب ناعمة متحركة
+          ctx.fillStyle = 'rgba(255, 237, 213, 0.2)';
+          for (let i = 0; i < clouds.length; i++) {
+            const cl = clouds[i];
+            ctx.save();
+            ctx.translate(cl.x, cl.y);
+            ctx.scale(cl.scale, cl.scale);
+            ctx.beginPath();
+            ctx.arc(0, 0, 26, 0, Math.PI * 2);
+            ctx.arc(24, -8, 32, 0, Math.PI * 2);
+            ctx.arc(54, 0, 24, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+
+          // أفق مدينة الرياض البعيد (برج المملكة وأبراج ظلية)
+          const skylineBaseY = viewHeight - 110;
+          ctx.fillStyle = 'rgba(30, 27, 46, 0.42)';
+          const towerSpacing = 620;
+          const skyOffset = -((cameraX * 0.12) % towerSpacing);
+          for (let bx = skyOffset - towerSpacing; bx < viewWidth + towerSpacing; bx += towerSpacing) {
+            ctx.fillRect(bx + 40, skylineBaseY - 85, 34, 140);
+            ctx.fillRect(bx + 85, skylineBaseY - 115, 42, 170);
+            ctx.fillRect(bx + 195, skylineBaseY - 95, 36, 150);
+            ctx.fillRect(bx + 245, skylineBaseY - 70, 48, 125);
+            ctx.beginPath();
+            ctx.moveTo(bx + 138, skylineBaseY + 55);
+            ctx.lineTo(bx + 144, skylineBaseY - 165);
+            ctx.lineTo(bx + 178, skylineBaseY - 165);
+            ctx.lineTo(bx + 184, skylineBaseY + 55);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = 'rgba(234, 140, 85, 0.72)';
+            ctx.beginPath();
+            ctx.arc(bx + 161, skylineBaseY - 144, 11, 0, Math.PI, false);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(30, 27, 46, 0.42)';
+          }
+
+          // كثبان رملية طبقة أولى وثانية (Parallax)
+          ctx.fillStyle = 'rgba(146, 64, 14, 0.46)';
+          ctx.beginPath();
+          ctx.moveTo(0, viewHeight);
+          for (let x = 0; x <= viewWidth + 40; x += 32) {
+            const wx = x + cameraX * 0.18;
+            const y = viewHeight - 135 + Math.sin(wx * 0.0045) * 32 + Math.cos(wx * 0.008) * 14;
+            ctx.lineTo(x, y);
+          }
+          ctx.lineTo(viewWidth, viewHeight);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = 'rgba(120, 53, 15, 0.58)';
+          ctx.beginPath();
+          ctx.moveTo(0, viewHeight);
+          for (let x = 0; x <= viewWidth + 40; x += 32) {
+            const wx = x + cameraX * 0.28;
+            const y = viewHeight - 95 + Math.sin(wx * 0.006 + 1.4) * 24;
+            ctx.lineTo(x, y);
+          }
+          ctx.lineTo(viewWidth, viewHeight);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // ذرات غبار ذهبي سابحة في الهواء تضيف عمقًا سينمائيًا
+        for (let i = 0; i < ambientMotes.length; i++) {
+          const m = ambientMotes[i];
+          ctx.fillStyle = `rgba(254, 240, 138, ${m.alpha})`;
+          ctx.beginPath();
+          ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // رسم نقش سدو هندسي بسيط لتزيين المنصات والأرضية
+      function drawSaduTrim(x, y, w) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(254, 243, 199, 0.35)';
+        const step = 22;
+        for (let sx = x + 12; sx < x + w - 12; sx += step) {
+          ctx.beginPath();
+          ctx.moveTo(sx, y + 3);
+          ctx.lineTo(sx + 6, y + 8);
+          ctx.lineTo(sx, y + 13);
+          ctx.lineTo(sx - 6, y + 8);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawPlatforms() {
+        for (let i = 0; i < platforms.length; i++) {
+          const p = platforms[i];
+          if (p.x + p.w < cameraX - 80 || p.x > cameraX + viewWidth + 80) continue;
+
+          if (p.type === 'ground') {
+            const grad = ctx.createLinearGradient(0, p.y, 0, p.y + 190);
+            grad.addColorStop(0, '#b45309');
+            grad.addColorStop(0.22, '#78350f');
+            grad.addColorStop(1, '#291206');
+            ctx.fillStyle = grad;
+            ctx.fillRect(p.x, p.y, p.w, p.h);
+
+            // شريط علوي أخضر سعودي أنيق
+            ctx.fillStyle = '#059669';
+            ctx.fillRect(p.x, p.y, p.w, 14);
+            ctx.fillStyle = '#34d399';
+            ctx.fillRect(p.x, p.y, p.w, 4);
+
+            // شريط زخرفي مستوحى من السدو
+            drawSaduTrim(p.x, p.y + 16, p.w);
+
+            // حجارة رملية خفيفة للعمق
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+            for (let gx = p.x + 24; gx < p.x + p.w - 30; gx += 84) {
+              roundRect(ctx, gx, p.y + 42, 38, 10, 4);
+              ctx.fill();
+            }
+          } else {
+            ctx.save();
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.38)';
+            ctx.shadowBlur = 12;
+            ctx.shadowOffsetY = 6;
+
+            const grad = ctx.createLinearGradient(0, p.y, 0, p.y + p.h);
+            grad.addColorStop(0, '#d97706');
+            grad.addColorStop(0.55, '#b45309');
+            grad.addColorStop(1, '#78350f');
+            ctx.fillStyle = grad;
+            roundRect(ctx, p.x, p.y, p.w, p.h, 11);
+            ctx.fill();
+
+            ctx.shadowColor = 'transparent';
+            ctx.strokeStyle = 'rgba(253, 230, 138, 0.45)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // حافة علوية لامعة
+            ctx.fillStyle = '#fbbf24';
+            roundRect(ctx, p.x + 4, p.y + 2, p.w - 8, 5, 3);
+            ctx.fill();
+
+            // زخرفة سدو مصغرة
+            drawSaduTrim(p.x + 4, p.y + 9, p.w - 8);
+            ctx.restore();
+          }
+        }
+      }
+
+      function drawObstacles() {
+        for (let i = 0; i < obstacles.length; i++) {
+          const ob = obstacles[i];
+          if (ob.x + ob.w < cameraX - 80 || ob.x > cameraX + viewWidth + 80) continue;
+
+          // ظل أسفل العقبة
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+          ctx.beginPath();
+          ctx.ellipse(ob.x + ob.w / 2, ob.y + ob.h, ob.w * 0.44, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // هالة تحذير خفيفة للعقبات المتحركة
+          if (ob.moving) {
+            const pulse = 0.22 + 0.14 * Math.sin(gameTime * 6 + ob.bobPhase);
+            ctx.fillStyle = `rgba(239, 68, 68, ${pulse})`;
+            ctx.beginPath();
+            ctx.arc(ob.x + ob.w / 2, ob.y + ob.h / 2, ob.w * 0.68, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          if (assets.obstacle.loaded) {
+            ctx.save();
+            const wobble = ob.moving ? Math.sin(gameTime * 8 + ob.bobPhase) * 0.06 : 0;
+            ctx.translate(ob.x + ob.w / 2, ob.y + ob.h / 2);
+            ctx.rotate(wobble);
+            drawImageContained(assets.obstacle.img, -ob.w / 2, -ob.h / 2, ob.w, ob.h, true);
+            ctx.restore();
+          } else {
+            ctx.save();
+            const obGrad = ctx.createLinearGradient(ob.x, ob.y, ob.x, ob.y + ob.h);
+            obGrad.addColorStop(0, ob.moving ? '#f43f5e' : '#ef4444');
+            obGrad.addColorStop(1, '#991b1b');
+            ctx.fillStyle = obGrad;
+            roundRect(ctx, ob.x, ob.y, ob.w, ob.h, 14);
+            ctx.fill();
+            ctx.strokeStyle = '#fecaca';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 22px Cairo, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('⚡', ob.x + ob.w / 2, ob.y + ob.h / 2);
+            ctx.restore();
+          }
+
+          // وسم لطيف صغير يوضح نوع ضغط الحياة فوق العقبة
+          if (ob.label && !ob.passed) {
+            ctx.save();
+            ctx.font = '700 11px Cairo, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+            const pillW = Math.max(46, ctx.measureText(ob.label).width + 14);
+            roundRect(ctx, ob.x + ob.w / 2 - pillW / 2, ob.y - 22, pillW, 18, 9);
+            ctx.fill();
+            ctx.fillStyle = '#fecaca';
+            ctx.fillText(ob.label, ob.x + ob.w / 2, ob.y - 9);
+            ctx.restore();
+          }
+        }
+      }
+
+      function drawCoffees() {
+        for (let i = 0; i < coffees.length; i++) {
+          const c = coffees[i];
+          if (c.collected) continue;
+          if (c.x + c.w < cameraX - 60 || c.x > cameraX + viewWidth + 60) continue;
+
+          const bobY = Math.sin(gameTime * 3.8 + c.phase) * 6;
+          const drawY = c.y + bobY;
+          const cx = c.x + c.w / 2;
+          const cy = drawY + c.h / 2;
+
+          // هالة ذهبية متوهجة
+          const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 34);
+          glow.addColorStop(0, 'rgba(251, 191, 36, 0.62)');
+          glow.addColorStop(0.6, 'rgba(245, 158, 11, 0.22)');
+          glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+          ctx.fill();
+
+          // بخار القهوة المتصاعد
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255, 251, 235, 0.65)';
+          ctx.lineWidth = 2;
+          ctx.lineCap = 'round';
+          for (let s = -1; s <= 1; s += 2) {
+            const wave = Math.sin(gameTime * 4.5 + c.phase + s) * 3;
+            ctx.beginPath();
+            ctx.moveTo(cx + s * 5, drawY + 2);
+            ctx.quadraticCurveTo(cx + s * 5 + wave, drawY - 6, cx + s * 5 - wave, drawY - 14);
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          if (assets.coffee.loaded) {
+            drawImageContained(assets.coffee.img, c.x, drawY, c.w, c.h, false);
+          } else {
+            ctx.save();
+            ctx.fillStyle = '#fef3c7';
+            roundRect(ctx, c.x + 6, drawY + 12, c.w - 12, c.h - 14, 8);
+            ctx.fill();
+            ctx.fillStyle = '#15803d';
+            ctx.fillRect(c.x + 6, drawY + 20, c.w - 12, 6);
+            ctx.fillStyle = '#b45309';
+            ctx.beginPath();
+            ctx.ellipse(cx, drawY + 13, 12, 4, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      }
+
+      function drawFinishGate() {
+        if (FINISH_X < cameraX - 200 || FINISH_X > cameraX + viewWidth + 200) return;
+
+        const baseX = FINISH_X;
+        const baseY = GROUND_Y;
+
+        ctx.save();
+
+        // هالة احتفالية خلف البوابة
+        const gateGlow = ctx.createRadialGradient(baseX + 68, baseY - 120, 20, baseX + 68, baseY - 120, 140);
+        gateGlow.addColorStop(0, 'rgba(16, 185, 129, 0.35)');
+        gateGlow.addColorStop(1, 'rgba(16, 185, 129, 0)');
+        ctx.fillStyle = gateGlow;
+        ctx.beginPath();
+        ctx.arc(baseX + 68, baseY - 120, 140, 0, Math.PI * 2);
+        ctx.fill();
+
+        // أعمدة بوابة النهاية
+        const pillarGrad = ctx.createLinearGradient(baseX, baseY - 200, baseX + 16, baseY);
+        pillarGrad.addColorStop(0, '#047857');
+        pillarGrad.addColorStop(1, '#064e3b');
+        ctx.fillStyle = pillarGrad;
+        roundRect(ctx, baseX, baseY - 200, 16, 200, 6);
+        ctx.fill();
+        roundRect(ctx, baseX + 120, baseY - 200, 16, 200, 6);
+        ctx.fill();
+
+        // لافتة البوابة
+        const bannerGrad = ctx.createLinearGradient(baseX - 12, baseY - 220, baseX + 148, baseY - 170);
+        bannerGrad.addColorStop(0, '#10b981');
+        bannerGrad.addColorStop(0.5, '#059669');
+        bannerGrad.addColorStop(1, '#10b981');
+        ctx.fillStyle = bannerGrad;
+        roundRect(ctx, baseX - 14, baseY - 220, 164, 46, 14);
+        ctx.fill();
+
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 18px Cairo, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('خط النهاية 🏁', baseX + 68, baseY - 197);
+
+        // علم مرفرف فوق البوابة
+        const wave = Math.sin(gameTime * 6.5) * 5;
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(baseX + 66, baseY - 282, 4, 64);
+        ctx.fillStyle = '#16a34a';
+        ctx.beginPath();
+        ctx.moveTo(baseX + 70, baseY - 280);
+        ctx.quadraticCurveTo(baseX + 100, baseY - 285 + wave, baseX + 128, baseY - 273 + wave);
+        ctx.lineTo(baseX + 128, baseY - 242 + wave);
+        ctx.quadraticCurveTo(baseX + 100, baseY - 254 + wave, baseX + 70, baseY - 249);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      // رسم الشخصية المحسّنة (صورة assets/hero.png بإخراج سينمائي أو شخصية سعودية مفصّلة)
+      function drawHero() {
+        if (hero.invulnTimer > 0 && Math.floor(hero.invulnTimer * 14) % 2 === 0) {
+          return;
+        }
+
+        const centerX = hero.x + hero.w / 2;
+        const bottomY = hero.y + hero.h;
+
+        // ظل ديناميكي أسفل البطل يصغر عند القفز
+        const heightAboveGround = Math.max(0, GROUND_Y - bottomY);
+        const shadowScale = Math.max(0.45, 1 - heightAboveGround / 320);
+        ctx.fillStyle = `rgba(0, 0, 0, ${0.32 * shadowScale})`;
+        ctx.beginPath();
+        ctx.ellipse(centerX, bottomY + 1, hero.w * 0.46 * shadowScale, 7 * shadowScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // هالة طاقة ذهبية عند شرب القهوة
+        if (hero.boostTimer > 0) {
+          const boostGlow = ctx.createRadialGradient(
+            centerX, hero.y + hero.h / 2, 10,
+            centerX, hero.y + hero.h / 2, 54
+          );
+          boostGlow.addColorStop(0, 'rgba(251, 191, 36, 0.42)');
+          boostGlow.addColorStop(0.6, 'rgba(16, 185, 129, 0.16)');
+          boostGlow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+          ctx.fillStyle = boostGlow;
+          ctx.beginPath();
+          ctx.arc(centerX, hero.y + hero.h / 2, 54, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.save();
+        const isRunning = hero.onGround && Math.abs(hero.vx) > 25;
+        const runBob = isRunning ? Math.abs(Math.sin(hero.runAnim)) * -5 : Math.sin(gameTime * 3.2) * -1.5;
+        const leanAngle = Math.max(-0.14, Math.min(0.14, hero.vx * 0.00032));
+
+        ctx.translate(centerX, bottomY + runBob);
+        ctx.rotate(leanAngle);
+        ctx.scale(hero.facing * hero.squashX, hero.squashY);
+
+        if (assets.hero.loaded) {
+          // إضافة ظل خفيف وتوهج حواف لإبراز صورة assets/hero.png فوق الخلفية
+          ctx.shadowColor = hero.boostTimer > 0 ? 'rgba(251, 191, 36, 0.65)' : 'rgba(15, 23, 42, 0.45)';
+          ctx.shadowBlur = hero.boostTimer > 0 ? 16 : 8;
+          ctx.shadowOffsetY = 3;
+          drawImageContained(assets.hero.img, -hero.w / 2 - 10, -hero.h - 6, hero.w + 20, hero.h + 6, true);
+          ctx.shadowColor = 'transparent';
+        } else {
+          // رسم تفصيلي متقن لبطل سعودي بالثوب والشماغ والعقال مع حركة أرجل وطرف شماغ متطاير
+          const legSwing = isRunning ? Math.sin(hero.runAnim) * 9 : 0;
+          const armSwing = isRunning ? Math.cos(hero.runAnim) * 8 : 0;
+          const scarfWave = Math.sin(gameTime * 9 + (isRunning ? 2 : 0)) * (isRunning ? 6 : 2);
+
+          // طرف الشماغ الخلفي المتطاير مع الحركة
+          ctx.fillStyle = '#b91c1c';
+          ctx.beginPath();
+          ctx.moveTo(-6, -54);
+          ctx.quadraticCurveTo(-24, -46 + scarfWave, -30 - Math.abs(hero.vx) * 0.02, -30 + scarfWave);
+          ctx.lineTo(-16, -24 + scarfWave * 0.6);
+          ctx.quadraticCurveTo(-12, -38, -2, -46);
+          ctx.closePath();
+          ctx.fill();
+
+          // القدمان (حذاء/نعال)
+          ctx.fillStyle = '#3f2305';
+          roundRect(ctx, -11 + legSwing, -8, 12, 8, 4);
+          ctx.fill();
+          roundRect(ctx, 1 - legSwing, -8, 12, 8, 4);
+          ctx.fill();
+
+          // الثوب الأبيض بتدرج ظلي أنيق
+          const thobeGrad = ctx.createLinearGradient(-16, -52, 18, -6);
+          thobeGrad.addColorStop(0, '#ffffff');
+          thobeGrad.addColorStop(0.65, '#f1f5f9');
+          thobeGrad.addColorStop(1, '#cbd5e1');
+          ctx.fillStyle = thobeGrad;
+          ctx.beginPath();
+          ctx.moveTo(-14, -50);
+          ctx.lineTo(14, -50);
+          ctx.lineTo(18, -7);
+          ctx.quadraticCurveTo(0, -4, -18, -7);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.65)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          // ياقة وأزرار الثوب
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(4, -49);
+          ctx.lineTo(4, -34);
+          ctx.stroke();
+
+          // الذراع الأمامية المتحركة
+          ctx.save();
+          ctx.translate(4, -44);
+          ctx.rotate((armSwing * Math.PI) / 180 * 2.2);
+          ctx.fillStyle = '#f8fafc';
+          roundRect(ctx, -4, 0, 9, 21, 4.5);
+          ctx.fill();
+          ctx.fillStyle = '#e6b17a';
+          ctx.beginPath();
+          ctx.arc(0.5, 22, 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // الرأس والوجه
+          ctx.fillStyle = '#e6b17a';
+          ctx.beginPath();
+          ctx.arc(1, -60, 13.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          // اللحية الخفيفة والشارب
+          ctx.fillStyle = '#1e293b';
+          ctx.beginPath();
+          ctx.arc(3, -55, 9.5, 0.15 * Math.PI, 0.88 * Math.PI);
+          ctx.fill();
+
+          // العين والحاجب الواثق (مع رمش لطيف)
+          const isBlinking = hero.blinkTimer < 0;
+          if (isBlinking) {
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(4.5, -60);
+            ctx.lineTo(9.5, -60);
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(7, -60.5, 3.1, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(8, -60.5, 1.7, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(4, -64.5);
+          ctx.lineTo(10.5, -63.5);
+          ctx.stroke();
+
+          // الشماغ الأحمر والأبيض أعلى الرأس
+          ctx.fillStyle = '#fef2f2';
+          ctx.beginPath();
+          ctx.arc(0, -64, 14.2, Math.PI * 0.95, Math.PI * 2.05);
+          ctx.fill();
+
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath();
+          ctx.arc(0, -65, 14.2, Math.PI * 1.02, Math.PI * 1.98);
+          ctx.fill();
+
+          // تفاصيل نقش الشماغ الجانبي
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath();
+          ctx.moveTo(-14, -64);
+          ctx.lineTo(-16, -42);
+          ctx.lineTo(-7, -45);
+          ctx.lineTo(-6, -64);
+          ctx.closePath();
+          ctx.fill();
+
+          // العقال الأسود المزدوج
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 3.8;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-11.5, -69);
+          ctx.quadraticCurveTo(0, -72.5, 11.5, -69);
+          ctx.stroke();
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(-11, -72.5);
+          ctx.quadraticCurveTo(0, -75.5, 11, -72.5);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function drawParticlesAndTexts() {
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        for (let i = 0; i < floatingTexts.length; i++) {
+          const ft = floatingTexts[i];
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, ft.life));
+          ctx.font = '900 18px Cairo, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.88)';
+          ctx.strokeText(ft.text, ft.x, ft.y);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+          ctx.restore();
+        }
+
+        for (let i = 0; i < confetti.length; i++) {
+          const c = confetti[i];
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.rotate(c.rot);
+          ctx.fillStyle = c.color;
+          ctx.fillRect(-c.size / 2, -c.size / 2, c.size, c.size * 0.6);
+          ctx.restore();
+        }
+      }
+
+      function roundRect(context, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        context.beginPath();
+        context.moveTo(x + radius, y);
+        context.arcTo(x + w, y, x + w, y + h, radius);
+        context.arcTo(x + w, y + h, x, y + h, radius);
+        context.arcTo(x, y + h, x, y, radius);
+        context.arcTo(x, y, x + w, y, radius);
+        context.closePath();
+      }
+
+      function render() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        ctx.save();
+        ctx.setTransform(dpr * renderScale, 0, 0, dpr * renderScale, 0, 0);
+
+        drawBackground();
+
+        const shakeX = shakeTimer > 0 ? (Math.random() - 0.5) * 10 : 0;
+        const shakeY = shakeTimer > 0 ? (Math.random() - 0.5) * 10 : 0;
+        const verticalOffset = viewHeight - WORLD_HEIGHT;
+
+        ctx.save();
+        ctx.translate(-cameraX + shakeX, verticalOffset + shakeY);
+
+        drawPlatforms();
+        drawFinishGate();
+        drawCoffees();
+        drawObstacles();
+        drawHero();
+        drawParticlesAndTexts();
+
+        ctx.restore();
+        ctx.restore();
+      }
+
+      // =========================================================
+      // 11. حلقة اللعبة الرئيسية (Game Loop)
+      // =========================================================
+      let lastTimestamp = 0;
+
+      function gameLoop(timestamp) {
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+        lastTimestamp = timestamp;
+
+        update(dt);
+        render();
+
+        requestAnimationFrame(gameLoop);
+      }
+
+      window.onload = function () {
+        resizeCanvas();
+        initAtmosphere();
+        resetGame();
+        requestAnimationFrame(gameLoop);
+      };
+    })();
+  </script>
+</body>
+</html>
